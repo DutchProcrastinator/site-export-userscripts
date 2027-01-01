@@ -1,0 +1,14 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: DutchProcrastinator/workflows/.github/workflows/python-test.yml@v1
+    with:
+      pytest-version: "9.1.1"
+      working-directory: backloggd-exporter
+      pip-install: "playwright==1.66.0"
+      playwright-browsers: chromium

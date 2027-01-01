@@ -16,3 +16,6 @@
 ## Next Step
 - Check refunded, gift and wallet orders in a GOG export (needs the user's account), then fix `convertOrder` / `convertItem` if needed. Files: `gog-export/gog-export.user.js`, `gog-export/test.html`.
 - Other open checks are in `TASKS.md`.
+
+## CI
+- 2027-01-01: Python tests run on every push and pull request (`.github/workflows/test.yml`, shared workflow).
