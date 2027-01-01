@@ -12,3 +12,5 @@ jobs:
       working-directory: backloggd-exporter
       pip-install: "playwright==1.66.0"
       playwright-browsers: chromium
+  userscripts:
+    uses: DutchProcrastinator/workflows/.github/workflows/userscript-check.yml@v1

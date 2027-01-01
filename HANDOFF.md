@@ -19,3 +19,6 @@
 
 ## CI
 - 2027-01-01: Python tests run on every push and pull request (`.github/workflows/test.yml`, shared workflow).
+
+## CI
+- `.github/workflows/test.yml` checks userscript syntax and `@version` through `DutchProcrastinator/workflows` (`userscript-check.yml@v1`).
