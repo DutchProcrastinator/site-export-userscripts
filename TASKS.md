@@ -27,7 +27,7 @@
 
 ## planetplay-export
 
-- [ ] Run a real export and check it against My Orders (built from the site's public scripts, no real order data seen).
+- [x] Check a real export against My Orders.
 - [ ] If an account has 150 or more orders, find out whether the API pages its order list.
 
 ## backloggd-exporter
