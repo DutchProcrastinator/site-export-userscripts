@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>fanatical-export test</title></head>
+<body>
+<!-- Self-test with made-up data. Serve the folder (python3 -m http.server) and open /test.html -->
+<pre id="out">running…</pre>
+<script>
+// Noon UTC keeps the local date the same in every ordinary time zone.
+const order = (id, date, extra = {}) => ({
+    _id: id, date: `${date}T12:00:00.000Z`, status: 'COMPLETE',
+    items: [{ name: 'Game', type: 'game', drm: { steam: true }, key: 'SECRET-KEY' }], ...extra,
+});
+const paid = { payment: { total: 1099, status: 'COMPLETE' }, loc: { currency_alphabetic_code: 'EUR' }, email: 'SECRET@example.com' };
+
+const list = [
+    order('old', '2025-12-31'),
+    order('a', '2026-01-01'),
+    order('gift', '2026-06-01'),
+    order('b', '2026-12-31'),
+    order('new', '2027-01-01'),
+];
+const details = {
+    a: { ...list[1], ...paid },
+    gift: { ...list[2], ...paid, isGiftRecipient: true },
+    b: {
+        ...list[3], ...paid,
+        items: [{
+            name: 'Example Bundle', type: 'bundle', drm: {},
+            bundles: [
+                { games: [{ name: 'Game A', type: 'game', drm: { steam: true, voucher: false }, serialId: 'SECRET' }] },
+                { games: [{ name: 'Game B', type: 'book', key: 'SECRET' }] },
+            ],
+        }],
+    },
+};
+
+const requests = [];
+let limited = true;
+window.fetch = async (url, options) => {
+    requests.push({ url, headers: options.headers });
+    const id = url.split('/api/user/orders')[1].slice(1);
+    if (id === 'a' && limited) {
+        limited = false;
+        return new Response('', { status: 429 });
+    }
+    return new Response(JSON.stringify(id ? details[id] : list));
+};
+
+let exported;
+URL.createObjectURL = (blob) => { exported = blob; return '#'; };
+HTMLAnchorElement.prototype.click = function () {};
+const STORED = ['bsauth', 'bsanonymous', 'fanatical-export-range'];
+STORED.forEach((key) => localStorage.removeItem(key));
+localStorage.setItem('bsauth', JSON.stringify({ token: 'test-token' }));
+localStorage.setItem('bsanonymous', JSON.stringify({ id: 'test-anon' }));
+history.replaceState(null, '', '/en/orders');
+
+const script = document.createElement('script');
+script.src = '/fanatical-export.user.js?' + Date.now();
+script.onload = async () => {
+    const q = (s) => document.querySelector(`#fe-panel ${s}`);
+    const run = async (from, to) => {
+        q('[name=from]').value = from;
+        q('[name=to]').value = to;
+        q('[name=start]').click();
+        while (q('[name=start]').disabled) await new Promise((r) => setTimeout(r, 100));
+        return q('[role=status]').textContent;
+    };
+    const failures = [];
+    const check = (label, actual, expected) => {
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+    };
+
+    check('status', await run('2026-01-01', '2026-12-31'), 'Done: 3 orders.');
+    const text = await exported.text();
+    const { orders } = JSON.parse(text);
+    check('newest first, range inclusive', orders.map((o) => o.orderNumber), ['b', 'gift', 'a']);
+    check('no secrets', text.includes('SECRET'), false);
+    check('total', orders[2].total, { amount: 10.99, currency: 'EUR' });
+    check('gift has no total', [orders[1].total, orders[1].giftReceived], [null, true]);
+    check('url', orders[2].url, `${location.origin}/en/orders/a`);
+    check('bundle contents', orders[0].items[0].contents, [
+        { name: 'Game A', type: 'game', drm: ['steam'] },
+        { name: 'Game B', type: 'book' },
+    ]);
+    check('requests', requests.map((r) => r.url), [
+        '/api/user/orders', '/api/user/orders/b', '/api/user/orders/gift', '/api/user/orders/a', '/api/user/orders/a',
+    ]);
+    check('headers', requests[0].headers, { Accept: 'application/json', Authorization: 'test-token', anonid: 'test-anon' });
+
+    check('bad range', await run('2026-02-01', '2026-01-01'), 'Pick a start date that is not after the end date.');
+    localStorage.removeItem('bsauth');
+    check('logged out', await run('2026-01-01', '2026-12-31'), 'Export failed: You are not logged in.');
+
+    STORED.forEach((key) => localStorage.removeItem(key));
+    document.querySelector('#out').textContent = failures.length ? `FAIL\n${failures.join('\n')}` : 'PASS';
+};
+document.body.append(script);
+</script>
+</body>
+</html>
