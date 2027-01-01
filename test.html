@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>steam-account-export test</title></head>
+<body>
+<!-- Self-test with made-up data. Serve the folder (python3 -m http.server) and open /test.html -->
+<div id="main_content"></div>
+<pre id="out">running…</pre>
+<script>
+const licenseRow = (date, name, method, extra = '') =>
+    `<tr><td class="license_date_col">${date}</td><td>${extra}\n\t\t${name}\t</td><td class="license_acquisition_col">\n ${method} </td></tr>`;
+const remove = `<div class="free_license_remove_link"><a href="javascript:RemoveFreeLicense( 123, 'eA==' );">Remove</a></div>`;
+const licensePage = (rows, next) =>
+    `${next ? `<a class="license_paginator_next" href="${next}">Next</a>` : ''}<table class="account_table"><tr><th>Date</th></tr>${rows}</table>`;
+
+const historyRow = ({ date, items, type, payment = 'Card', total, credit, transid, extra = '' }) => `
+<tr class="wallet_table_row" ${transid ? `onclick="location.href='https://help.example.com/?transid=${transid}'"` : ''}>
+<td class="wht_date">${date}</td><td class="wht_items">${items}</td>
+<td class="wht_type"><div>${type}</div><div class="wth_payment">\n ${payment} </div></td>
+<td class="wht_base_price">${extra}</td>
+<td class="wht_total">${credit ? `<div>${total}</div><div class="wth_payment">Credit</div>` : total}</td></tr>`;
+const div = (name) => `<div style="clear: both">${name}</div>`;
+
+const firstHistory = `<table class="wallet_history_table"><tbody>
+${historyRow({ date: '2 Jan, 2027', items: div('Too New'), type: 'Purchase', total: '1,00€' })}
+${historyRow({ date: '31 Dec, 2026', items: 'Steam Community Market', type: '3 Market Transactions', total: '1,40€', credit: true })}
+${historyRow({ date: '26 Dec, 2026', items: div('Game A') + div('B &amp;amp; C'), type: 'Purchase', total: '65,84€', transid: '111',
+    extra: '<div class="wht_discount_pct">-80%</div><span class="wht_original_price">1.335,14€</span><span class="wht_discounted_price">65,84€</span>' })}
+${historyRow({ date: '19 Dec, 2026', items: 'Steam Community Market', type: '9 Market Transactions', payment: 'Wallet', total: '<div>1,33€</div>' })}
+</tbody></table>
+<script>var g_sessionID = "fake"; var g_historyCursor = {"wallet_txnid":"1","timestamp_newest":2};<\/script>`;
+
+const moreHistory = {
+    html: historyRow({ date: '18 Dec, 2026', type: 'Gift Purchase', total: '2,43€',
+        items: div('Gift Game') + '<div class="wth_payment"><div>Gift sent to <a href="#">friend</a></div></div>' })
+        + historyRow({ date: '31 Dec, 2025', items: div('Too Old'), type: 'Purchase', total: '21,--€' }),
+    cursor: { wallet_txnid: '2' },
+};
+
+// Entirely older than the range, so the export has to stop here despite the cursor.
+const olderHistory = {
+    html: historyRow({ date: '30 Dec, 2025', items: div('Older'), type: 'Purchase', total: '3,00€' }),
+    cursor: { wallet_txnid: '3' },
+};
+
+const requests = [];
+window.fetch = async (url, options = {}) => {
+    const { pathname, search } = new URL(url, location.origin);
+    requests.push(pathname + search + (options.body ? ` ${options.body}` : ''));
+    if (pathname === '/account/AjaxLoadMoreHistory/') {
+        const first = options.body.get('cursor[wallet_txnid]') === '1';
+        return new Response(JSON.stringify(first ? moreHistory : olderHistory));
+    }
+    if (pathname === '/account/history/') return new Response(firstHistory);
+    if (!search) return new Response(licensePage(
+        licenseRow('1 Jan, 2027', 'Too New', 'Retail') + licenseRow('31 Dec, 2026', 'Free DLC', 'Complimentary', remove), '?p=2'));
+    // Page 4 must never be requested: page 3 is entirely older than the range.
+    const page = Number(new URLSearchParams(search).get('p'));
+    if (page === 2) return new Response(licensePage(licenseRow('1 Jan, 2026', 'First Day', 'Steam Store'), '?p=3'));
+    return new Response(licensePage(licenseRow('31 Dec, 2025', 'Too Old', 'Retail'), '?p=4'));
+};
+
+let exported;
+URL.createObjectURL = (blob) => { exported = blob; return '#'; };
+HTMLAnchorElement.prototype.click = function () {};
+localStorage.removeItem('steam-account-export-range');
+
+const script = document.createElement('script');
+script.src = 'steam-account-export.user.js?' + Date.now();
+script.onload = async () => {
+    const q = (s) => document.querySelector(`#sae-panel ${s}`);
+    q('[name=from]').value = '2026-01-01';
+    q('[name=to]').value = '2026-12-31';
+    q('[name=start]').click();
+    while (q('[name=start]').disabled) await new Promise((r) => setTimeout(r, 100));
+
+    const failures = [];
+    const check = (label, actual, expected) => {
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+    };
+    const data = exported ? JSON.parse(await exported.text()) : {};
+    check('status', q('[role=status]').textContent, 'Done: 2 licenses, 3 purchases.');
+    check('licenses', data.licenses, [
+        { date: '2026-12-31', name: 'Free DLC', method: 'Complimentary', packageId: 123 },
+        { date: '2026-01-01', name: 'First Day', method: 'Steam Store' },
+    ]);
+    check('items', data.purchases?.map((p) => p.items), [['Game A', 'B & C'], ['Steam Community Market'], ['Gift Game']]);
+    check('totals', data.purchases?.map((p) => p.total.amount), [65.84, 1.33, 2.43]);
+    check('original price', data.purchases?.[0].originalPrice.amount, 1335.14);
+    check('transaction id', data.purchases?.[0].transactionId, '111');
+    check('gift', data.purchases?.[2].giftRecipient, 'friend');
+    check('payment', data.purchases?.[2].payment, ['Card']);
+    check('requests', requests, [
+        '/account/licenses/', '/account/licenses/?p=2', '/account/licenses/?p=3', '/account/history/',
+        '/account/AjaxLoadMoreHistory/ sessionid=fake&cursor%5Bwallet_txnid%5D=1&cursor%5Btimestamp_newest%5D=2',
+        '/account/AjaxLoadMoreHistory/ sessionid=fake&cursor%5Bwallet_txnid%5D=2',
+    ]);
+    document.querySelector('#out').textContent = failures.length ? `FAIL\n${failures.join('\n')}` : 'PASS';
+};
+document.body.append(script);
+</script>
+</body>
+</html>
