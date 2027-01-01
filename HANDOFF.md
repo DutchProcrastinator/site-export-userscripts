@@ -1,6 +1,13 @@
 # Handoff
 
-v1.0.0 published. Tested against saved copies of one history page and one offer page (not kept in the repo), not yet on the live site.
+## Completed
+- v1.0.0 of `lestrades-offers-export.user.js` published, with README, LICENSE and project docs.
 
-- History: `/@<user>/offers/?full`, rows in `table.offers`.
-- Offer: `/offer/<id>/`, one `fieldset.tradables` per side.
+## Current State
+- Working tree clean, no known bugs.
+- Tested against one saved history page and one saved offer page (not in the repo), not on the live site.
+- History: `/@<user>/offers/?full`, rows in `table.offers`. Offer: `/offer/<id>/`, one `fieldset.tradables` per side.
+
+## Next Step
+- Run a real export on the live site and check an offer with several games on one side against its page.
+- Files: `lestrades-offers-export.user.js`, `TASKS.md`.
