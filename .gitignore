@@ -1,0 +1,10 @@
+.claude/
+*.json
+exports/
+.env
+.env.local
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.swp
