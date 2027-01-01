@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>humble-bundle-export test</title></head>
+<body>
+<!-- Self-test with made-up data. Serve the folder (python3 -m http.server) and open /test.html -->
+<pre id="out">running…</pre>
+<script>
+const eur = (centAmount) => ({ type: 'centPrecision', currencyCode: 'EUR', centAmount, fractionDigits: 2 });
+const line = (name, cents, sku, fields) => ({
+    name: { en: name }, quantity: 1, totalPrice: eur(cents), variant: { sku }, custom: { fields },
+});
+// Noon UTC keeps the local date the same in every ordinary time zone.
+const order = (id, date, extra = {}) => ({
+    id, orderNumber: `NUM-${id}`, createdAt: `${date}T12:00:00.000Z`, orderState: 'Complete', paymentState: 'Paid',
+    totalPrice: eur(1100), taxedPrice: { totalTax: eur(162) }, returnInfo: [], lineItems: [], customLineItems: [],
+    shippingAddress: { streetName: 'SECRET' }, customerEmail: 'SECRET@example.com', ...extra,
+});
+
+const bundle = order('a', '2026-12-30', {
+    lineItems: [
+        line('Example Bundle', 935, 'bundle_1', { productCategory: 'bundle' }),
+        line('$$100 {Game} "A"', 0, 'child_1', { coreSku: 'bundle_1' }),
+        line('Game B', 0, 'child_2', { coreSku: 'bundle_1' }),
+        line('Orphan', 0, 'child_3', { coreSku: 'not_in_order' }),
+    ],
+    customLineItems: [
+        { key: 'charity-bundle_1', totalPrice: eur(55) },
+        { key: 'tip-bundle_1', totalPrice: eur(110) },
+    ],
+    paymentInfo: { payments: [{ obj: { paymentMethodInfo: { method: 'paypal' } } }] },
+});
+
+const pages = {
+    1: [order('new', '2027-01-01'), bundle],
+    2: [bundle, order('b', '2026-01-01', { returnInfo: [{}], paymentState: '$undefined' })],
+    3: [order('old', '2025-12-31')],
+    // Copied from the old site: listed last, bought inside the range.
+    4: [order('legacy', '2026-11-01', {
+        completedAt: '2026-06-15T12:00:00.000Z',
+        custom: { fields: { legacyCreatedAt: '2026-06-15T12:00:00.000Z' } },
+        customLineItems: [{ slug: 'charity-example_choice', totalPrice: eur(0) }],
+    }), order('legacy2', '2026-11-01', { custom: { fields: { legacyCreatedAt: '2026-03-27T12:00:00.000Z' } } })],
+};
+
+// Same shape as the real page: one data string, cut into several script tags.
+function pageHtml(page) {
+    const data = { results: pages[page], pagination: { page, totalPages: 4, totalDocs: 6 } };
+    const flight = `1:"$Sreact.fragment"\n59:T2,{}10:${JSON.stringify(['$', '$L58', null, { data, locale: 'en' }])}\n`;
+    const cut = Math.floor(flight.length / 2);
+    const script = (args) => `<script>self.__next_f.push(${JSON.stringify(args).replace(/</g, '\\u003c')})<\/script>`;
+    const banner = page === 1 ? '<h2>Some of your older order history is still on its way.</h2>' : '';
+    return `<html><body>${banner}<script>(self.__next_f=self.__next_f||[]).push([0])<\/script>
+        ${script([1, flight.slice(0, cut)])}${script([1, flight.slice(cut)])}</body></html>`;
+}
+
+const requests = [];
+let loggedOut = false;
+let limited = true;
+window.fetch = async (url) => {
+    requests.push(url);
+    if (loggedOut) return new Response('<html><body>Log in</body></html>');
+    const page = Number(new URL(url, location.origin).searchParams.get('page'));
+    if (page === 2 && limited) {
+        limited = false;
+        return new Response('slow down', { status: 429 });
+    }
+    return new Response(pageHtml(page));
+};
+
+let exported;
+URL.createObjectURL = (blob) => { exported = blob; return '#'; };
+HTMLAnchorElement.prototype.click = function () {};
+localStorage.removeItem('humble-bundle-export-range');
+history.replaceState(null, '', '/home/purchases');
+
+const script = document.createElement('script');
+script.src = '/humble-bundle-export.user.js?' + Date.now();
+script.onload = async () => {
+    const q = (s) => document.querySelector(`#hbe-panel ${s}`);
+    const run = async (from, to) => {
+        q('[name=from]').value = from;
+        q('[name=to]').value = to;
+        q('[name=start]').click();
+        while (q('[name=start]').disabled) await new Promise((r) => setTimeout(r, 100));
+        return q('[role=status]').textContent;
+    };
+
+    const failures = [];
+    const check = (label, actual, expected) => {
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+    };
+
+    const status = await run('2026-01-01', '2026-12-31');
+    const text = exported ? await exported.text() : '{}';
+    const data = JSON.parse(text);
+    check('status', status, 'Done: 4 orders. Humble is still moving older orders over, so some may be missing.');
+    check('requests', requests, [1, 2, 2, 3, 4].map((p) => `/home/purchases?page=${p}`));
+    check('orders', data.orders?.map((o) => o.orderNumber), ['NUM-a', 'NUM-legacy', 'NUM-legacy2', 'NUM-b']);
+    check('copied order date', data.orders?.[1]?.date, '2026-06-15');
+    check('copied order charity', data.orders?.[1]?.charity, { amount: 0, currency: 'EUR' });
+    check('oldest', data.oldestOrderOnSite, '2025-12-31');
+    check('first order', data.orders?.[0], {
+        date: '2026-12-30',
+        createdAt: '2026-12-30T12:00:00.000Z',
+        orderNumber: 'NUM-a',
+        url: `${location.origin}/home/purchases/a`,
+        status: 'Complete',
+        paymentStatus: 'Paid',
+        total: { amount: 11, currency: 'EUR' },
+        tax: { amount: 1.62, currency: 'EUR' },
+        charity: { amount: 0.55, currency: 'EUR' },
+        tip: { amount: 1.1, currency: 'EUR' },
+        paymentMethods: ['paypal'],
+        items: [
+            { name: 'Example Bundle', quantity: 1, price: { amount: 9.35, currency: 'EUR' }, category: 'bundle',
+                contents: ['$100 {Game} "A"', 'Game B'] },
+            { name: 'Orphan', quantity: 1, price: { amount: 0, currency: 'EUR' } },
+        ],
+    });
+    check('returned', data.orders?.[3]?.returned, true);
+    check('missing value', data.orders?.[3]?.paymentStatus, null);
+    check('no personal data', text.includes('SECRET'), false);
+
+    check('before oldest', (await run('2025-01-01', '2025-02-01')).includes('oldest order Humble shows is from 2025-12-31'), true);
+    loggedOut = true;
+    check('logged out', (await run('2026-01-01', '2026-12-31')).startsWith('Export failed: No order data'), true);
+    check('bad range', await run('2026-12-31', '2026-01-01'), 'Pick a start date that is not after the end date.');
+
+    history.replaceState(null, '', '/test.html');
+    await new Promise((r) => setTimeout(r, 700));
+    check('panel hidden elsewhere', document.querySelector('#hbe-panel'), null);
+
+    document.querySelector('#out').textContent = failures.length ? `FAIL\n${failures.join('\n')}` : 'PASS';
+};
+document.body.append(script);
+</script>
+</body>
+</html>
