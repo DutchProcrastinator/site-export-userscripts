@@ -5,7 +5,7 @@ A Tampermonkey userscript that exports your trade offers on [Lestrade's](https:/
 ## Installation
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. **[Click here to install the script](https://raw.githubusercontent.com/DutchProcrastinator/lestrades-offers-export/main/lestrades-offers-export.user.js)** and confirm in Tampermonkey.
+2. **[Click here to install the script](https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/lestrades-offers-export/lestrades-offers-export.user.js)** and confirm in Tampermonkey.
 3. Open your offers page on Lestrade's (the **Offers** tab).
 
 Updates are installed automatically by Tampermonkey.

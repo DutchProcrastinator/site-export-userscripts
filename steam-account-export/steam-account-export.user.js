@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Steam Account Export
 // @namespace    https://github.com/DutchProcrastinator/steam-account-export
-// @version      1.1.1
+// @version      1.1.2
 // @description  Export your Steam licenses, purchases, market sales and refunds from a date range to JSON
 // @author       DutchProcrastinator
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxYjI4MzgiLz4KPHBhdGggZD0iTTI3IDEwaDEwdjIwaDlMMzIgNDUgMTggMzBoOXoiIGZpbGw9IiM2NmMwZjQiLz4KPHBhdGggZD0iTTEyIDQydjEyaDQwVjQyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=
@@ -9,10 +9,10 @@
 // @match        https://store.steampowered.com/account/history*
 // @grant        none
 // @license      GPL-3.0-or-later
-// @homepageURL  https://github.com/DutchProcrastinator/steam-account-export
-// @supportURL   https://github.com/DutchProcrastinator/steam-account-export/issues
-// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/steam-account-export/main/steam-account-export.user.js
-// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/steam-account-export/main/steam-account-export.user.js
+// @homepageURL  https://github.com/DutchProcrastinator/site-export-userscripts/tree/main/steam-account-export
+// @supportURL   https://github.com/DutchProcrastinator/site-export-userscripts/issues
+// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/steam-account-export/steam-account-export.user.js
+// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/steam-account-export/steam-account-export.user.js
 // ==/UserScript==
 
 (function () {

@@ -1,4 +1,36 @@
-# DECISIONS.md — Architecture Decision Log
+# Decisions
+
+## All scripts
+
+- [2027-01-01] One repository for all export userscripts, with the old histories merged in; the old repositories only point here.
+- [2027-01-01] `@name` and `@namespace` are unchanged so installed scripts update in place.
+
+## humble-bundle-export
+
+- Read the order data embedded in `/home/purchases?page=N`: it holds complete orders, so order pages are not fetched.
+- Export a fixed list of fields, so personal data in the raw order never reaches the file.
+- Same shape as the other export scripts: a panel with a date range, output as JSON.
+- The purchase date is `completedAt`, then `legacyCreatedAt`, then `createdAt`. All pages are read: the site sorts by `createdAt`, so stopping early would miss orders.
+
+## fanatical-export
+
+- Use the site API, not page scraping: the pages are empty shells filled by scripts.
+- Export only listed fields, so keys and personal data cannot slip in.
+
+## steam-account-export
+
+- One panel on both pages, fetching with the logged-in session, so no clicking through pages.
+- Market rows without the `Credit` label count as purchases, with it as market sales.
+- History types that are not a purchase, market or refund row go to `other`, so nothing is dropped.
+- `@grant none`: the history cursor and session id are read from the fetched page source.
+
+## lestrades-offers-export
+
+- Comments are not exported: they can contain game keys.
+- Sides are labelled gave/got so the owner's username is never in the code or export.
+- Offer pages are fetched one at a time with a short pause, to go easy on the site.
+
+## backloggd-exporter
 
 - [2026-12-17] Games are collected by a userscript in the user's own browser, not by Playwright as in backloggd-importer — Backloggd now serves a bot check (Anubis) to automated clients, and this project does not get around it.
 - [2026-12-17] Year and platforms come from IGDB, by slug with the game ID as fallback — the backlog page has neither, and one batched query replaces a page load per game.

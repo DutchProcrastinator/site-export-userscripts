@@ -25,7 +25,7 @@ from platforms import best_platform, short_name
 
 ROOT = Path(__file__).resolve().parent
 # The importer uses the same IGDB credentials, so its .env works too.
-ENV_FILES = (ROOT / ".env", ROOT.parent / "backloggd-importer" / ".env")
+ENV_FILES = (ROOT / ".env", ROOT.parents[1] / "backloggd-importer" / ".env")
 KINDS = ("backlog", "played")
 DOWNLOADS = Path.home() / "Downloads"
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"

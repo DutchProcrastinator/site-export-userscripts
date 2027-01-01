@@ -5,7 +5,7 @@ Tampermonkey userscript that exports your Steam licenses, purchases, market sale
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. Open [steam-account-export.user.js](https://raw.githubusercontent.com/DutchProcrastinator/steam-account-export/main/steam-account-export.user.js) and confirm the installation.
+2. Open [steam-account-export.user.js](https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/steam-account-export/steam-account-export.user.js) and confirm the installation.
 
 ## Use
 
@@ -64,4 +64,4 @@ Run `python3 -m http.server 8765 --bind 127.0.0.1` in this folder and open <http
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+[GPL-3.0-or-later](../LICENSE)

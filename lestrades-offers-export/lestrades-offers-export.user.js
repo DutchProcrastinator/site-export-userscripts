@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         Lestrade's - Offers export
 // @namespace    https://github.com/DutchProcrastinator/lestrades-offers-export
-// @version      1.0.0
+// @version      1.0.1
 // @description  Exports your Lestrade's trade offers from a date range to CSV or JSON, including the games on both sides
 // @author       DutchProcrastinator
 // @license      GPL-3.0-or-later
-// @homepageURL  https://github.com/DutchProcrastinator/lestrades-offers-export
-// @supportURL   https://github.com/DutchProcrastinator/lestrades-offers-export/issues
-// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/lestrades-offers-export/main/lestrades-offers-export.user.js
-// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/lestrades-offers-export/main/lestrades-offers-export.user.js
+// @homepageURL  https://github.com/DutchProcrastinator/site-export-userscripts/tree/main/lestrades-offers-export
+// @supportURL   https://github.com/DutchProcrastinator/site-export-userscripts/issues
+// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/lestrades-offers-export/lestrades-offers-export.user.js
+// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/lestrades-offers-export/lestrades-offers-export.user.js
 // @match        https://lestrades.com/@*/offers/*
 // @match        https://www.lestrades.com/@*/offers/*
 // @grant        none

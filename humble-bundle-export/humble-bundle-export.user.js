@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Humble Bundle Export
 // @namespace    https://github.com/DutchProcrastinator/humble-bundle-export
-// @version      0.2.0
+// @version      0.2.1
 // @description  Export your Humble Bundle order history from a date range to JSON
 // @author       DutchProcrastinator
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=humblebundle.com
@@ -9,10 +9,10 @@
 // @grant        none
 // @noframes
 // @license      GPL-3.0-or-later
-// @homepageURL  https://github.com/DutchProcrastinator/humble-bundle-export
-// @supportURL   https://github.com/DutchProcrastinator/humble-bundle-export/issues
-// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/humble-bundle-export/main/humble-bundle-export.user.js
-// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/humble-bundle-export/main/humble-bundle-export.user.js
+// @homepageURL  https://github.com/DutchProcrastinator/site-export-userscripts/tree/main/humble-bundle-export
+// @supportURL   https://github.com/DutchProcrastinator/site-export-userscripts/issues
+// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/humble-bundle-export/humble-bundle-export.user.js
+// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/humble-bundle-export/humble-bundle-export.user.js
 // ==/UserScript==
 
 (function () {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fanatical Export
 // @namespace    https://github.com/DutchProcrastinator/fanatical-export
-// @version      0.1.0
+// @version      0.1.1
 // @description  Export your Fanatical order history from a date range to JSON
 // @author       DutchProcrastinator
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=fanatical.com
@@ -9,10 +9,10 @@
 // @grant        none
 // @noframes
 // @license      GPL-3.0-or-later
-// @homepageURL  https://github.com/DutchProcrastinator/fanatical-export
-// @supportURL   https://github.com/DutchProcrastinator/fanatical-export/issues
-// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/fanatical-export/main/fanatical-export.user.js
-// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/fanatical-export/main/fanatical-export.user.js
+// @homepageURL  https://github.com/DutchProcrastinator/site-export-userscripts/tree/main/fanatical-export
+// @supportURL   https://github.com/DutchProcrastinator/site-export-userscripts/issues
+// @updateURL    https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/fanatical-export/fanatical-export.user.js
+// @downloadURL  https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/fanatical-export/fanatical-export.user.js
 // ==/UserScript==
 
 (function () {

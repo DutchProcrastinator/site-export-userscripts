@@ -5,7 +5,7 @@ Tampermonkey userscript that exports your Fanatical order history from a date ra
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. Open [fanatical-export.user.js](https://raw.githubusercontent.com/DutchProcrastinator/fanatical-export/main/fanatical-export.user.js) and confirm the installation.
+2. Open [fanatical-export.user.js](https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/fanatical-export/fanatical-export.user.js) and confirm the installation.
 
 ## Use
 
@@ -53,4 +53,4 @@ Run `python3 -m http.server 8766 --bind 127.0.0.1` in this folder and open <http
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+[GPL-3.0-or-later](../LICENSE)

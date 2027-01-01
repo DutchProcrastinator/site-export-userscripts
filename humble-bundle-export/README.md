@@ -5,7 +5,7 @@ Tampermonkey userscript that exports your Humble Bundle order history from a dat
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. Open [humble-bundle-export.user.js](https://raw.githubusercontent.com/DutchProcrastinator/humble-bundle-export/main/humble-bundle-export.user.js) and confirm the installation.
+2. Open [humble-bundle-export.user.js](https://raw.githubusercontent.com/DutchProcrastinator/site-export-userscripts/main/humble-bundle-export/humble-bundle-export.user.js) and confirm the installation.
 
 ## Use
 
@@ -63,4 +63,4 @@ Run `python3 -m http.server 8766 --bind 127.0.0.1` in this folder and open <http
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+[GPL-3.0-or-later](../LICENSE)
