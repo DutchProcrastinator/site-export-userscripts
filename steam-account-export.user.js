@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         Steam Account Export
 // @namespace    https://github.com/DutchProcrastinator/steam-account-export
-// @version      1.1.0
+// @version      1.1.1
 // @description  Export your Steam licenses, purchases, market sales and refunds from a date range to JSON
 // @author       DutchProcrastinator
+// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxYjI4MzgiLz4KPHBhdGggZD0iTTI3IDEwaDEwdjIwaDlMMzIgNDUgMTggMzBoOXoiIGZpbGw9IiM2NmMwZjQiLz4KPHBhdGggZD0iTTEyIDQydjEyaDQwVjQyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=
 // @match        https://store.steampowered.com/account/licenses*
 // @match        https://store.steampowered.com/account/history*
 // @grant        none
