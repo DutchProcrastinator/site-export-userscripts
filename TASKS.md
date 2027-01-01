@@ -5,6 +5,11 @@
 - [ ] Confirm a real export of v0.2.0 matches the order history page.
 - [ ] Later: export other Humble data than the order history (e.g. the library).
 
+## gog-export
+
+- [ ] Run a real export and check counts and prices against the order history page.
+- [ ] Check refunded, gift and wallet orders (no real sample; field shapes come from the page template).
+
 ## fanatical-export
 
 - [x] Check a real export: totals, bundle contents, gifts.

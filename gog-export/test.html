@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>gog-export test</title></head>
+<body>
+<!-- Self-test with made-up data. Serve the folder (python3 -m http.server) and open /test.html -->
+<pre id="out">running…</pre>
+<script>
+const eur = (rawAmount) => ({
+    amount: (rawAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }),
+    code: 'EUR', rawAmount, isZero: rawAmount === 0,
+});
+const product = (title, id, cents, extra = {}) => ({
+    status: null, title, id, isRefunded: false, isPreorder: false, refundDate: null, extraInfo: [],
+    price: { amount: eur(cents).amount, baseAmount: eur(cents).amount, isDiscounted: false },
+    cashValue: eur(cents), walletValue: eur(0), ...extra,
+});
+// Noon UTC keeps the local date the same in every ordinary time zone.
+const order = (id, date, extra = {}) => ({
+    publicId: id, date: Date.parse(`${date}T12:00:00Z`) / 1000, status: 'purchase', paymentMethod: 'Credit Card',
+    receiptLink: `/en/email/preview/${id}`, total: eur(0), storeCreditUsed: eur(0), transactionalFee: null,
+    distributor: null, giftSender: null, giftRecipient: null, giftCode: null, products: [], ...extra,
+});
+
+const bought = order('a', '2026-12-30', {
+    total: eur(123450), storeCreditUsed: eur(100), transactionalFee: eur(25),
+    products: [
+        product('Example Game', '1', 123450, {
+            price: { amount: '1,234.50', baseAmount: '2,000.00', isDiscounted: true },
+            walletValue: eur(100), extraContents: [{ title: 'Soundtrack', quantity: 1 }],
+        }),
+        product('Returned Game', '2', 0, { isRefunded: true, refundDate: 1798600000 }),
+    ],
+});
+
+const pages = {
+    1: [order('new', '2027-01-01'), bought],
+    2: [bought, order('gift', '2026-06-15', {
+        giftRecipient: 'SECRET@example.com', giftCode: 'SECRET-CODE',
+        products: [product('Gifted Game', '3', 500, { status: 'notRedeemed' })],
+    })],
+    3: [order('got', '2026-01-01', { giftSender: { id: '9', name: 'SECRET' } }), order('old', '2025-12-31')],
+};
+
+const requests = [];
+let loggedOut = false;
+let limited = true;
+window.fetch = async (url) => {
+    requests.push(url);
+    if (loggedOut) return new Response('<html><body>Log in</body></html>');
+    const page = Number(new URL(url, location.origin).searchParams.get('page'));
+    if (page === 2 && limited) {
+        limited = false;
+        return new Response('slow down', { status: 429 });
+    }
+    return new Response(JSON.stringify({ orders: pages[page], totalPages: 3 }));
+};
+
+let exported;
+URL.createObjectURL = (blob) => { exported = blob; return '#'; };
+HTMLAnchorElement.prototype.click = function () {};
+localStorage.removeItem('gog-export-range');
+history.replaceState(null, '', '/en/account/settings/orders');
+
+const script = document.createElement('script');
+script.src = '/gog-export.user.js?' + Date.now();
+script.onload = async () => {
+    const q = (s) => document.querySelector(`#goge-panel ${s}`);
+    const run = async (from, to) => {
+        q('[name=from]').value = from;
+        q('[name=to]').value = to;
+        q('[name=start]').click();
+        while (q('[name=start]').disabled) await new Promise((r) => setTimeout(r, 100));
+        return q('[role=status]').textContent;
+    };
+
+    const failures = [];
+    const check = (label, actual, expected) => {
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+    };
+
+    const status = await run('2026-01-01', '2026-12-31');
+    const text = exported ? await exported.text() : '{}';
+    const data = JSON.parse(text);
+    const query = 'completed=1&pending=1&canceled=1&redeemed=1&not_redeemed=1&in_progress=1';
+    check('status', status, 'Done: 3 orders.');
+    check('requests', requests, [1, 2, 2, 3].map((p) => `/account/settings/orders/data?${query}&page=${p}`));
+    check('orders', data.orders?.map((o) => o.orderNumber), ['a', 'gift', 'got']);
+    const money = (amount) => ({ amount, currency: 'EUR' });
+    check('first order', data.orders?.[0], {
+        date: '2026-12-30',
+        createdAt: '2026-12-30T12:00:00.000Z',
+        orderNumber: 'a',
+        url: `${location.origin}/en/email/preview/a`,
+        status: 'purchase',
+        paymentMethod: 'Credit Card',
+        total: money(1234.5),
+        items: [
+            { name: 'Example Game', productId: '1', price: money(1234.5), basePrice: money(2000),
+                walletUsed: money(1), extras: [{ name: 'Soundtrack', quantity: 1 }] },
+            { name: 'Returned Game', productId: '2', price: money(0), refunded: true, refundDate: 1798600000 },
+        ],
+        walletUsed: money(1),
+        processingFee: money(0.25),
+    });
+    check('gifts', data.orders?.slice(1).map((o) => o.gift), ['sent', 'received']);
+    check('gift status', data.orders?.[1]?.items[0].status, 'notRedeemed');
+    check('no personal data', text.includes('SECRET'), false);
+
+    loggedOut = true;
+    check('logged out', (await run('2026-01-01', '2026-12-31')).startsWith('Export failed: No order data'), true);
+    check('bad range', await run('2026-12-31', '2026-01-01'), 'Pick a start date that is not after the end date.');
+
+    history.replaceState(null, '', '/test.html');
+    await new Promise((r) => setTimeout(r, 700));
+    check('panel hidden elsewhere', document.querySelector('#goge-panel'), null);
+
+    document.querySelector('#out').textContent = failures.length ? `FAIL\n${failures.join('\n')}` : 'PASS';
+};
+document.body.append(script);
+</script>
+</body>
+</html>

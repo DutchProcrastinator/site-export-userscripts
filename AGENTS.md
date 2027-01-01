@@ -11,7 +11,7 @@ One folder per site, each with its userscript and README.
 - Use only made-up data in fixtures. Never commit saved site pages, exports or `.env`: they hold personal data.
 
 ## Testing
-- Humble Bundle, Fanatical, Steam, PlanetPlay: serve the folder with `python3 -m http.server --bind 127.0.0.1` and open `test.html`.
+- Humble Bundle, Fanatical, Steam, PlanetPlay, GOG: serve the folder with `python3 -m http.server --bind 127.0.0.1` and open `test.html`.
 - Lestrade's: no test suite, run `node --check`.
 - Backloggd: in `backloggd-exporter/`, `python -m pytest -q` and `ruff check .` (`../../backloggd-importer/.venv` has both).
 - Backloggd serves a bot check and refuses AI crawlers. Never fetch it from a script or agent, and never work around the check. Keep the pause between page requests.

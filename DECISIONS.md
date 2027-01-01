@@ -12,6 +12,11 @@
 - Same shape as the other export scripts: a panel with a date range, output as JSON.
 - The purchase date is `completedAt`, then `legacyCreatedAt`, then `createdAt`. All pages are read: the site sorts by `createdAt`, so stopping early would miss orders.
 
+## gog-export
+
+- [2027-01-01] Use the JSON endpoint the order history page uses, not the page itself.
+- [2027-01-01] Export only listed fields: no gift codes, gift recipients or other users' names.
+
 ## fanatical-export
 
 - Use the site API, not page scraping: the pages are empty shells filled by scripts.
