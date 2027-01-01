@@ -30,6 +30,11 @@
 - Sides are labelled gave/got so the owner's username is never in the code or export.
 - Offer pages are fetched one at a time with a short pause, to go easy on the site.
 
+## planetplay-export
+
+- [2027-01-01] One API request, the same as the order page: the pages are empty shells and no paging is known, so a full response is flagged as `truncated`.
+- [2027-01-01] Only the order statuses the site lists (paid, refund, none) are exported.
+
 ## backloggd-exporter
 
 - [2026-12-17] Games are collected by a userscript in the user's own browser, not by Playwright as in backloggd-importer — Backloggd now serves a bot check (Anubis) to automated clients, and this project does not get around it.

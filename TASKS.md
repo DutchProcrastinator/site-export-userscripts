@@ -20,6 +20,11 @@
 - [x] Run a real export on the live site.
 - [ ] Check offers with several games per side and non-game items (only a one-for-one offer was tested).
 
+## planetplay-export
+
+- [ ] Run a real export and check it against My Orders (built from the site's public scripts, no real order data seen).
+- [ ] If an account has 150 or more orders, find out whether the API pages its order list.
+
 ## backloggd-exporter
 
 ### Current Focus

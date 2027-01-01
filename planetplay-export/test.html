@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>planetplay-export test</title></head>
+<body>
+<!-- Self-test with made-up data. Serve the folder (python3 -m http.server) and open /test.html -->
+<pre id="out">running…</pre>
+<script>
+// Noon UTC keeps the local date the same in every ordinary time zone.
+const order = (id, date, extra = {}) => ({
+    id, createdAt: `${date}T12:00:00.000Z`, status: 'paid', total: 10.99, currency: 'EUR',
+    email: 'SECRET@example.com', shippingAddress: 'SECRET',
+    items: [{ orderItemInfo: {
+        id: `item-${id}`, title: 'Game', assetType: 'game', status: 'paid', finalPrice: 10.99,
+        playablePlatforms: ['Steam'], redeemCodes: [{ code: 'SECRET-KEY' }], vendorCodes: ['SECRET'],
+    } }],
+    ...extra,
+});
+
+let list = [
+    order('old', '2025-12-31'),
+    order('a', '2026-01-01'),
+    order('pending', '2026-03-01', { status: 'pending' }),
+    order('refund', '2026-06-01', { status: 'refund', items: [{ orderItemInfo: {
+        id: 'item-refund', title: 'Card', assetType: 'giftCard', status: 'returned', subtotal: 5, quantity: 2,
+        giftCardRedeemCodes: { pin: 'SECRET', serial: 'SECRET' },
+        gift: { recipientEmail: 'SECRET@example.com', recipientName: 'SECRET' },
+    } }] }),
+    order('bundle-abc123', '2026-12-31', {
+        total: 7, appliedCashback: 0.5, greenCoinsDiscount: 0, coupon: { code: 'SECRET', total: 1 },
+        taxes: [{ taxType: 'VAT', rate: 0.21, totalValue: 1.21, inclusive: true }],
+        cashbackToEarn: { total: 0.2 }, totalSavedTrees: 2,
+        items: [{ orderItemInfo: {
+            id: 'item-bundle', title: 'Example Bundle', assetType: 'bundle', bundlePrice: 7,
+            assets: [
+                { title: 'Game A', assetType: 'game', status: 'paid', isIncludedInBundlePrice: true, finalPrice: 3,
+                    platform: 'Steam', redeemCodes: [{ code: 'SECRET' }] },
+                { title: 'Game B', assetType: 'game', status: 'processing', isIncludedInBundlePrice: true },
+            ],
+        } }],
+    }),
+    order('new', '2027-01-01'),
+];
+
+const requests = [];
+let answer = 200;
+window.fetch = async (url, options) => {
+    requests.push({ url, headers: options.headers });
+    return new Response(JSON.stringify(list), { status: answer });
+};
+
+let exported;
+URL.createObjectURL = (blob) => { exported = blob; return '#'; };
+HTMLAnchorElement.prototype.click = function () {};
+const setCookie = (name, value) => { document.cookie = `${name}=${value}; path=/`; };
+const clearStored = () => {
+    ['pp-token', 'anonymousUser'].forEach((name) => { document.cookie = `${name}=; path=/; max-age=0`; });
+    localStorage.removeItem('planetplay-export-range');
+};
+clearStored();
+setCookie('pp-token', 'test-token');
+setCookie('anonymousUser', 'test-anon');
+history.replaceState(null, '', '/nl/orders/');
+
+const script = document.createElement('script');
+script.src = '/planetplay-export.user.js?' + Date.now();
+script.onload = async () => {
+    const q = (s) => document.querySelector(`#ppe-panel ${s}`);
+    const run = async (from, to) => {
+        q('[name=from]').value = from;
+        q('[name=to]').value = to;
+        q('[name=start]').click();
+        while (q('[name=start]').disabled) await new Promise((r) => setTimeout(r, 100));
+        return q('[role=status]').textContent;
+    };
+    const failures = [];
+    const check = (label, actual, expected) => {
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+    };
+
+    check('status', await run('2026-01-01', '2026-12-31'), 'Done: 3 orders.');
+    const text = await exported.text();
+    const data = JSON.parse(text);
+    const [bundle, refund, first] = data.orders;
+    check('newest first, range inclusive', data.orders.map((o) => o.id), ['bundle-abc123', 'refund', 'a']);
+    check('no secrets', text.includes('SECRET'), false);
+    check('not truncated', data.truncated, undefined);
+    check('order number', bundle.orderNumber, 'ABC123');
+    check('total', first.total, { amount: 10.99, currency: 'EUR' });
+    check('item', first.items[0], {
+        name: 'Game', type: 'game', platforms: ['Steam'], price: 10.99,
+        url: `${location.origin}/nl/purchase/a/?item=item-a`,
+    });
+    check('refunded gift card', refund.items[0], {
+        name: 'Card', type: 'giftCard', quantity: 2, price: 5, refunded: true, gift: true,
+        url: `${location.origin}/nl/purchase/refund/?item=item-refund`,
+    });
+    check('discounts', bundle.discounts, { coupon: 1, storeCredits: 0.5 });
+    check('taxes', bundle.taxes, [{ type: 'VAT', rate: 0.21, amount: 1.21, included: true }]);
+    check('earned', [bundle.storeCreditsEarned, bundle.savedTrees], [0.2, 2]);
+    check('bundle price', bundle.items[0].price, 7);
+    check('bundle contents', bundle.items[0].contents, [
+        { name: 'Game A', type: 'game', platforms: ['Steam'] },
+        { name: 'Game B', type: 'game', status: 'processing' },
+    ]);
+    check('request', requests[0], {
+        url: 'https://prod-ecs-api.planetplay.com/orders?size=150',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token', 'anonymous-user': 'test-anon' },
+    });
+
+    list = Array.from({ length: 150 }, (_, i) => order(`n${i}`, '2026-05-05'));
+    check('limit warning', await run('2026-01-01', '2026-12-31'),
+        'Done: 150 orders. The site returned its maximum of 150, so older orders may be missing.');
+    check('truncated', JSON.parse(await exported.text()).truncated, true);
+
+    answer = 401;
+    check('expired', await run('2026-01-01', '2026-12-31'),
+        'Export failed: Your login has expired. Reload the page or log in again.');
+    check('bad range', await run('2026-02-01', '2026-01-01'), 'Pick a start date that is not after the end date.');
+    clearStored();
+    check('logged out', await run('2026-01-01', '2026-12-31'), 'Export failed: You are not logged in.');
+
+    clearStored();
+    document.querySelector('#out').textContent = failures.length ? `FAIL\n${failures.join('\n')}` : 'PASS';
+};
+document.body.append(script);
+</script>
+</body>
+</html>
