@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Steam Account Export
 // @namespace    https://github.com/DutchProcrastinator/steam-account-export
-// @version      1.0.0
-// @description  Export your Steam licenses and purchases from a date range to JSON
+// @version      1.1.0
+// @description  Export your Steam licenses, purchases, market sales and refunds from a date range to JSON
 // @author       DutchProcrastinator
 // @match        https://store.steampowered.com/account/licenses*
 // @match        https://store.steampowered.com/account/history*
@@ -20,6 +20,13 @@
     const DELAY_MS = 600;
     const MAX_RETRIES = 6;
     const STORAGE_KEY = 'steam-account-export-range';
+    const LABELS = {
+        licenses: 'licenses',
+        purchases: 'purchases',
+        marketSales: 'market sales',
+        refunds: 'refunds',
+        other: 'other',
+    };
     const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
     // ---------- parsing ----------
@@ -79,17 +86,21 @@
         };
     }
 
-    /** Returns null for rows that are not a purchase (market sales, refunds). */
+    /** Which list of the export a history row belongs to. */
+    function categorize(type, credit) {
+        // On market rows Steam marks money received with a "Credit" label.
+        if (/market transaction/i.test(type)) return credit ? 'marketSales' : 'purchases';
+        if (/refund/i.test(type)) return 'refunds';
+        return /purchase/i.test(type) ? 'purchases' : 'other';
+    }
+
     function parseHistoryRow(row) {
         const typeCell = row.querySelector('.wht_type');
         const totalCell = row.querySelector('.wht_total');
         if (!typeCell || !totalCell) return null;
 
-        const type = textOf(typeCell, 'div:not(.wth_payment)');
-        const market = /market transaction/i.test(type);
-        // On market rows Steam marks money received with a "Credit" label.
-        if (market && /credit/i.test(textOf(totalCell, '.wth_payment'))) return null;
-        if (/refund/i.test(type)) return null;
+        const type = textOf(typeCell, 'div:not(.wth_payment)') || clean(typeCell.textContent);
+        const category = categorize(type, /credit/i.test(textOf(totalCell, '.wth_payment')));
 
         const itemsCell = row.querySelector('.wht_items');
         let items = [...itemsCell.children]
@@ -99,7 +110,7 @@
         if (!items.length) items = [itemName(itemsCell.textContent)];
 
         const totalDiv = totalCell.querySelector(':scope > div:not(.wth_payment)');
-        const purchase = {
+        const entry = {
             date: parseDate(textOf(row, '.wht_date')),
             type,
             items,
@@ -107,27 +118,36 @@
             total: money((totalDiv || totalCell).textContent),
         };
 
+        const count = type.match(/^(\d[\d.,]*) market transaction/i)?.[1];
+        if (count) entry.marketTransactions = Number(count.replace(/\D/g, ''));
+
+        const columns = { tax: '.wht_tax', shipping: '.wht_shipping', walletChange: '.wht_wallet_change', walletBalance: '.wht_wallet_balance' };
+        for (const [key, selector] of Object.entries(columns)) {
+            const value = money(textOf(row, selector));
+            if (value) entry[key] = value;
+        }
+
         const original = money(textOf(row, '.wht_original_price'));
         if (original) {
-            purchase.originalPrice = original;
-            purchase.discountedPrice = money(textOf(row, '.wht_discounted_price'));
-            purchase.discount = textOf(row, '.wht_discount_pct');
+            entry.originalPrice = original;
+            entry.discountedPrice = money(textOf(row, '.wht_discounted_price'));
+            entry.discount = textOf(row, '.wht_discount_pct');
         }
 
         const gift = itemsCell.querySelector('.wth_payment');
-        if (gift) purchase.giftRecipient = clean(gift.querySelector('a')?.textContent || gift.textContent);
+        if (gift) entry.giftRecipient = clean(gift.querySelector('a')?.textContent || gift.textContent);
 
         const transactionId = row.getAttribute('onclick')?.match(/transid=(\d+)/)?.[1];
-        if (transactionId) purchase.transactionId = transactionId;
-        if (row.querySelector('.wht_refunded')) purchase.refunded = true;
-        return purchase;
+        if (transactionId) entry.transactionId = transactionId;
+        if (row.querySelector('.wht_refunded')) entry.refunded = true;
+        return { category, entry };
     }
 
-    /** All rows in a history page or AJAX fragment, including the ones that get skipped. */
+    /** All rows in a history page or AJAX fragment. */
     function parseHistoryRows(root) {
         return [...root.querySelectorAll('tr.wallet_table_row')].map((row) => ({
             date: parseDate(textOf(row, '.wht_date')),
-            purchase: parseHistoryRow(row),
+            ...parseHistoryRow(row),
         }));
     }
 
@@ -189,7 +209,7 @@
         return licenses;
     }
 
-    async function fetchPurchases(range, signal, status) {
+    async function fetchHistory(range, categories, signal, status) {
         const response = await request('/account/history/', {}, signal, status);
         const html = await response.text();
         const doc = toDocument(html);
@@ -199,11 +219,16 @@
         const sessionId = html.match(/g_sessionID\s*=\s*"([^"]+)"/)?.[1];
         let cursor = JSON.parse(html.match(/g_historyCursor\s*=\s*(\{.*?\}|null)\s*;/)?.[1] ?? 'null');
         let rows = parseHistoryRows(doc);
-        const purchases = [];
+        const lists = Object.fromEntries(categories.map((c) => [c, []]));
+        let found = 0;
 
         for (;;) {
-            purchases.push(...rows.filter((r) => r.purchase && inRange(r.date, range)).map((r) => r.purchase));
-            status(`Purchases: ${purchases.length} found, reading ${rows.at(-1)?.date ?? '…'}`);
+            for (const { date, category, entry } of rows) {
+                if (!lists[category] || !inRange(date, range)) continue;
+                lists[category].push(entry);
+                found++;
+            }
+            status(`History: ${found} found, reading ${rows.at(-1)?.date ?? '…'}`);
             if (!cursor || isPastRange(rows, range.from)) break;
             if (!sessionId) throw new Error('Session id not found on the history page.');
 
@@ -216,7 +241,7 @@
             rows = parseHistoryRows(table);
             cursor = data.cursor || null;
         }
-        return purchases;
+        return lists;
     }
 
     // ---------- UI ----------
@@ -260,6 +285,9 @@
             <label>To <input type="date" name="to"></label>
             <label><input type="checkbox" name="licenses" checked> Licenses</label>
             <label><input type="checkbox" name="purchases" checked> Purchases</label>
+            <label><input type="checkbox" name="marketSales"> Market sales</label>
+            <label><input type="checkbox" name="refunds"> Refunds</label>
+            <label><input type="checkbox" name="other"> Other</label>
             <button type="button" name="start">Export</button>
             <button type="button" name="cancel" hidden>Cancel</button>
             <span role="status"></span>`;
@@ -276,9 +304,9 @@
         field('start').addEventListener('click', async () => {
             const selected = { from: field('from').value, to: field('to').value };
             const wantLicenses = field('licenses').checked;
-            const wantPurchases = field('purchases').checked;
+            const categories = Object.keys(LABELS).filter((key) => key !== 'licenses' && field(key).checked);
             if (!selected.from || !selected.to || selected.from > selected.to) return status('Pick a valid date range.');
-            if (!wantLicenses && !wantPurchases) return status('Select licenses, purchases or both.');
+            if (!wantLicenses && !categories.length) return status('Select at least one thing to export.');
             localStorage.setItem(STORAGE_KEY, JSON.stringify(selected));
 
             controller = new AbortController();
@@ -288,9 +316,9 @@
             try {
                 const result = { exportedAt: new Date().toISOString(), range: selected };
                 if (wantLicenses) result.licenses = await fetchLicenses(selected, signal, status);
-                if (wantPurchases) result.purchases = await fetchPurchases(selected, signal, status);
+                if (categories.length) Object.assign(result, await fetchHistory(selected, categories, signal, status));
                 download(`steam-export_${selected.from}_${selected.to}.json`, result);
-                const counts = ['licenses', 'purchases'].filter((k) => result[k]).map((k) => `${result[k].length} ${k}`);
+                const counts = Object.keys(LABELS).filter((k) => result[k]).map((k) => `${result[k].length} ${LABELS[k]}`);
                 status(`Done: ${counts.join(', ')}.`);
             } catch (error) {
                 status(signal.aborted ? 'Cancelled.' : `Failed: ${error.message}`);

@@ -12,20 +12,23 @@ const remove = `<div class="free_license_remove_link"><a href="javascript:Remove
 const licensePage = (rows, next) =>
     `${next ? `<a class="license_paginator_next" href="${next}">Next</a>` : ''}<table class="account_table"><tr><th>Date</th></tr>${rows}</table>`;
 
-const historyRow = ({ date, items, type, payment = 'Card', total, credit, transid, extra = '' }) => `
+const historyRow = ({ date, items, type, payment = 'Card', total, credit, transid, extra = '', change = '', balance = '' }) => `
 <tr class="wallet_table_row" ${transid ? `onclick="location.href='https://help.example.com/?transid=${transid}'"` : ''}>
 <td class="wht_date">${date}</td><td class="wht_items">${items}</td>
 <td class="wht_type"><div>${type}</div><div class="wth_payment">\n ${payment} </div></td>
 <td class="wht_base_price">${extra}</td>
-<td class="wht_total">${credit ? `<div>${total}</div><div class="wth_payment">Credit</div>` : total}</td></tr>`;
+<td class="wht_total">${credit ? `<div>${total}</div><div class="wth_payment">Credit</div>` : total}</td>
+<td class="wht_wallet_change">${change}</td><td class="wht_wallet_balance">${balance}</td></tr>`;
 const div = (name) => `<div style="clear: both">${name}</div>`;
 
 const firstHistory = `<table class="wallet_history_table"><tbody>
 ${historyRow({ date: '2 Jan, 2027', items: div('Too New'), type: 'Purchase', total: '1,00€' })}
-${historyRow({ date: '31 Dec, 2026', items: 'Steam Community Market', type: '3 Market Transactions', total: '1,40€', credit: true })}
+${historyRow({ date: '31 Dec, 2026', items: 'Steam Community Market', type: '3 Market Transactions', total: '1,40€', credit: true, change: '+1,40€', balance: ' 21,--€' })}
 ${historyRow({ date: '26 Dec, 2026', items: div('Game A') + div('B &amp;amp; C'), type: 'Purchase', total: '65,84€', transid: '111',
     extra: '<div class="wht_discount_pct">-80%</div><span class="wht_original_price">1.335,14€</span><span class="wht_discounted_price">65,84€</span>' })}
-${historyRow({ date: '19 Dec, 2026', items: 'Steam Community Market', type: '9 Market Transactions', payment: 'Wallet', total: '<div>1,33€</div>' })}
+${historyRow({ date: '27 Dec, 2026', items: div('Returned Game'), type: 'Refund', total: '5,00€' })}
+${historyRow({ date: '27 Dec, 2026', items: div('Gift Card'), type: 'Conversion', total: '10,00€' })}
+${historyRow({ date: '19 Dec, 2026', items: 'Steam Community Market', type: '9 Market Transactions', payment: 'Wallet', total: '<div>1,33€</div>', change: '-1,33€' })}
 </tbody></table>
 <script>var g_sessionID = "fake"; var g_historyCursor = {"wallet_txnid":"1","timestamp_newest":2};<\/script>`;
 
@@ -70,6 +73,7 @@ script.onload = async () => {
     const q = (s) => document.querySelector(`#sae-panel ${s}`);
     q('[name=from]').value = '2026-01-01';
     q('[name=to]').value = '2026-12-31';
+    for (const name of ['marketSales', 'refunds', 'other']) q(`[name=${name}]`).checked = true;
     q('[name=start]').click();
     while (q('[name=start]').disabled) await new Promise((r) => setTimeout(r, 100));
 
@@ -80,7 +84,7 @@ script.onload = async () => {
         }
     };
     const data = exported ? JSON.parse(await exported.text()) : {};
-    check('status', q('[role=status]').textContent, 'Done: 2 licenses, 3 purchases.');
+    check('status', q('[role=status]').textContent, 'Done: 2 licenses, 3 purchases, 1 market sales, 1 refunds, 1 other.');
     check('licenses', data.licenses, [
         { date: '2026-12-31', name: 'Free DLC', method: 'Complimentary', packageId: 123 },
         { date: '2026-01-01', name: 'First Day', method: 'Steam Store' },
@@ -91,6 +95,11 @@ script.onload = async () => {
     check('transaction id', data.purchases?.[0].transactionId, '111');
     check('gift', data.purchases?.[2].giftRecipient, 'friend');
     check('payment', data.purchases?.[2].payment, ['Card']);
+    const [sale] = data.marketSales ?? [];
+    check('market sale', [sale?.marketTransactions, sale?.total.amount, sale?.walletChange.amount, sale?.walletBalance.amount], [3, 1.4, 1.4, 21]);
+    check('market purchase', data.purchases?.[1].walletChange.amount, -1.33);
+    check('refunds', data.refunds?.map((r) => r.items), [['Returned Game']]);
+    check('other', data.other?.map((r) => r.type), ['Conversion']);
     check('requests', requests, [
         '/account/licenses/', '/account/licenses/?p=2', '/account/licenses/?p=3', '/account/history/',
         '/account/AjaxLoadMoreHistory/ sessionid=fake&cursor%5Bwallet_txnid%5D=1&cursor%5Btimestamp_newest%5D=2',
