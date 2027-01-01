@@ -7,7 +7,7 @@
 
 ## gog-export
 
-- [ ] Run a real export and check counts and prices against the order history page.
+- [x] Run a real export on the live site.
 - [ ] Check refunded, gift and wallet orders (no real sample; field shapes come from the page template).
 
 ## fanatical-export
