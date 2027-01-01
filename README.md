@@ -12,7 +12,9 @@ Tampermonkey userscript that exports your Humble Bundle order history from a dat
 1. Log in and open your [order history](https://www.humblebundle.com/home/purchases).
 2. Pick the date range in the panel at the bottom right and click **Export**.
 
-The script reads the history pages from newest to oldest until it is past your start date. Keep the tab open while it runs.
+The script reads all history pages, because Humble does not list them by purchase date. Keep the tab open while it runs.
+
+Humble is still moving orders from its old site over. If your start date is before the oldest order it shows, the script tells you.
 
 ## Output
 
@@ -20,6 +22,7 @@ The script reads the history pages from newest to oldest until it is past your s
 {
   "exportedAt": "2027-01-01T12:00:00.000Z",
   "range": { "from": "2026-01-01", "to": "2026-12-31" },
+  "oldestOrderOnSite": "2026-03-27",
   "orders": [
     {
       "date": "2026-12-30",

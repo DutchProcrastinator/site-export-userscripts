@@ -34,7 +34,12 @@ const pages = {
     1: [order('new', '2027-01-01'), bundle],
     2: [bundle, order('b', '2026-01-01', { returnInfo: [{}], paymentState: '$undefined' })],
     3: [order('old', '2025-12-31')],
-    4: [order('never', '2025-01-01')],
+    // Copied from the old site: listed last, bought inside the range.
+    4: [order('legacy', '2026-11-01', {
+        completedAt: '2026-06-15T12:00:00.000Z',
+        custom: { fields: { legacyCreatedAt: '2026-06-15T12:00:00.000Z' } },
+        customLineItems: [{ slug: 'charity-example_choice', totalPrice: eur(0) }],
+    }), order('legacy2', '2026-11-01', { custom: { fields: { legacyCreatedAt: '2026-03-27T12:00:00.000Z' } } })],
 };
 
 // Same shape as the real page: one data string, cut into several script tags.
@@ -90,9 +95,12 @@ script.onload = async () => {
     const status = await run('2026-01-01', '2026-12-31');
     const text = exported ? await exported.text() : '{}';
     const data = JSON.parse(text);
-    check('status', status, 'Done: 2 orders. Humble is still moving older orders over, so some may be missing.');
-    check('requests', requests, [1, 2, 2, 3].map((p) => `/home/purchases?page=${p}`));
-    check('orders', data.orders?.map((o) => o.orderNumber), ['NUM-a', 'NUM-b']);
+    check('status', status, 'Done: 4 orders. Humble is still moving older orders over, so some may be missing.');
+    check('requests', requests, [1, 2, 2, 3, 4].map((p) => `/home/purchases?page=${p}`));
+    check('orders', data.orders?.map((o) => o.orderNumber), ['NUM-a', 'NUM-legacy', 'NUM-legacy2', 'NUM-b']);
+    check('copied order date', data.orders?.[1]?.date, '2026-06-15');
+    check('copied order charity', data.orders?.[1]?.charity, { amount: 0, currency: 'EUR' });
+    check('oldest', data.oldestOrderOnSite, '2025-12-31');
     check('first order', data.orders?.[0], {
         date: '2026-12-30',
         createdAt: '2026-12-30T12:00:00.000Z',
@@ -111,10 +119,11 @@ script.onload = async () => {
             { name: 'Orphan', quantity: 1, price: { amount: 0, currency: 'EUR' } },
         ],
     });
-    check('returned', data.orders?.[1]?.returned, true);
-    check('missing value', data.orders?.[1]?.paymentStatus, null);
+    check('returned', data.orders?.[3]?.returned, true);
+    check('missing value', data.orders?.[3]?.paymentStatus, null);
     check('no personal data', text.includes('SECRET'), false);
 
+    check('before oldest', (await run('2025-01-01', '2025-02-01')).includes('oldest order Humble shows is from 2025-12-31'), true);
     loggedOut = true;
     check('logged out', (await run('2026-01-01', '2026-12-31')).startsWith('Export failed: No order data'), true);
     check('bad range', await run('2026-12-31', '2026-01-01'), 'Pick a start date that is not after the end date.');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Humble Bundle Export
 // @namespace    https://github.com/DutchProcrastinator/humble-bundle-export
-// @version      0.1.0
+// @version      0.2.0
 // @description  Export your Humble Bundle order history from a date range to JSON
 // @author       DutchProcrastinator
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=humblebundle.com
@@ -137,18 +137,24 @@
         });
     }
 
+    // Orders copied from Humble's old site have the day of copying as createdAt.
+    const purchasedAt = (order) => str(order.completedAt)
+        || str(order.custom?.fields?.legacyCreatedAt)
+        || order.createdAt;
+
     // Only the fields listed here are exported: the raw order also holds your
     // name, address, email and IP address.
     function convertOrder(order) {
         const extra = (prefix) => {
-            const lines = (order.customLineItems || []).filter((line) => str(line.key)?.startsWith(prefix));
+            const lines = (order.customLineItems || []).filter((line) => str(line.key || line.slug)?.startsWith(prefix));
             if (!lines.length) return null;
             const first = lines[0].totalPrice;
             return money({ ...first, centAmount: lines.reduce((sum, line) => sum + line.totalPrice.centAmount, 0) });
         };
+        const time = purchasedAt(order);
         const result = {
-            date: localDate(order.createdAt),
-            createdAt: order.createdAt,
+            date: localDate(time),
+            createdAt: new Date(time).toISOString(),
             orderNumber: str(order.orderNumber),
             url: `${location.origin}${PAGE_PATH}/${order.id}`,
             status: str(order.orderState),
@@ -168,32 +174,28 @@
 
     // ---------- collecting ----------
 
+    // The site lists orders by createdAt, which says nothing about the purchase
+    // date of copied orders, so every page has to be read.
     async function collectOrders(from, to, progress) {
         const orders = new Map();
         let totalPages = 1;
         let migrating = false;
-        let previous = null;
-        let newestFirst = true;
+        let oldest = null;
         for (let page = 1; page <= totalPages && page <= MAX_PAGES; page++) {
             if (page > 1) await sleep(DELAY_MS);
             progress(`Reading page ${page}${page > 1 ? ` of ${totalPages}` : ''}, ${orders.size} orders in range…`);
             const data = readPage(await fetchPage(page), page);
             totalPages = data.totalPages;
             migrating = migrating || data.migrating;
-            let allOlder = data.orders.length > 0;
             for (const order of data.orders) {
-                const date = localDate(order.createdAt);
-                const time = Date.parse(order.createdAt);
-                if (previous !== null && time > previous) newestFirst = false;
-                previous = time;
-                if (date >= from) allOlder = false;
+                const date = localDate(purchasedAt(order));
+                if (!oldest || date < oldest) oldest = date;
                 // Keyed by id: a new order during the export shifts one to the next page.
                 if (date >= from && date <= to) orders.set(order.id, convertOrder(order));
             }
-            if (newestFirst && allOlder) break;
         }
-        const sorted = [...orders.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-        return { orders: sorted, migrating };
+        const sorted = [...orders.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        return { orders: sorted, migrating, oldest };
     }
 
     function download(data, filename) {
@@ -256,11 +258,12 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ from, to }));
             field('start').disabled = true;
             try {
-                const { orders, migrating } = await collectOrders(from, to, (text) => { status.textContent = text; });
-                const data = { exportedAt: new Date().toISOString(), range: { from, to }, orders };
+                const { orders, migrating, oldest } = await collectOrders(from, to, (text) => { status.textContent = text; });
+                const data = { exportedAt: new Date().toISOString(), range: { from, to }, oldestOrderOnSite: oldest, orders };
                 if (migrating) data.olderHistoryStillMigrating = true;
                 download(data, `humble-bundle-orders-${from}-to-${to}.json`);
                 status.textContent = `Done: ${orders.length} orders.`
+                    + (oldest && from < oldest ? ` The oldest order Humble shows is from ${oldest}.` : '')
                     + (migrating ? ' Humble is still moving older orders over, so some may be missing.' : '');
             } catch (error) {
                 console.error('[humble-bundle-export]', error);
