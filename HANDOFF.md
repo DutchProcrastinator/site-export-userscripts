@@ -5,9 +5,9 @@
 
 ## Current State
 - Working tree clean, no known bugs.
-- Tested against one saved history page and one saved offer page (not in the repo), not on the live site.
+- Tested against one saved history page and one saved offer page (not in the repo). A run on the live site was checked by hand and seemed to work.
 - History: `/@<user>/offers/?full`, rows in `table.offers`. Offer: `/offer/<id>/`, one `fieldset.tradables` per side.
 
 ## Next Step
-- Run a real export on the live site and check an offer with several games on one side against its page.
+- Check an offer with several games on one side, and one with non-game items, against its page.
 - Files: `lestrades-offers-export.user.js`, `TASKS.md`.
